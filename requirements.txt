@@ -1,1 +1,8 @@
-# Add dependencies here
+# Network automation dependencies
+netmiko>=4.2.0
+textfsm>=1.1.0
+paramiko>=2.9.0
+
+# Ansible for configuration management and automation
+ansible>=6.0.0
+ansible-core>=2.13.0

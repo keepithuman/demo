@@ -1,0 +1,98 @@
+---
+# Basic Network Automation Playbook
+- name: Network Device Configuration Management
+  hosts: network_devices
+  gather_facts: false
+  connection: local
+  
+  vars:
+    # Default connection settings
+    ansible_user: "{{ vault_username | default('admin') }}"
+    ansible_password: "{{ vault_password | default('admin') }}"
+    ansible_connection: network_cli
+    ansible_network_os: ios  # Change this based on your device type (ios, eos, nxos, etc.)
+    ansible_become: yes
+    ansible_become_method: enable
+    
+  tasks:
+    # Task 1: Gather device facts
+    - name: Gather device facts
+      ios_facts:
+        gather_subset: all
+      register: device_facts
+      tags: facts
+    
+    # Task 2: Display device information
+    - name: Display device hostname and version
+      debug:
+        msg: |
+          Device: {{ ansible_net_hostname }}
+          Model: {{ ansible_net_model }}
+          Version: {{ ansible_net_version }}
+          Serial: {{ ansible_net_serialnum }}
+      tags: facts
+    
+    # Task 3: Configure basic settings
+    - name: Configure hostname and domain
+      ios_config:
+        lines:
+          - hostname {{ inventory_hostname }}
+          - ip domain-name example.com
+        backup: yes
+      tags: basic_config
+    
+    # Task 4: Configure NTP servers
+    - name: Configure NTP servers
+      ios_config:
+        lines:
+          - ntp server 8.8.8.8
+          - ntp server 1.1.1.1
+        backup: yes
+      tags: ntp
+    
+    # Task 5: Show running configuration (partial)
+    - name: Show running configuration for interfaces
+      ios_command:
+        commands:
+          - show running-config | section interface
+      register: interface_config
+      tags: show_config
+    
+    # Task 6: Display interface configuration
+    - name: Display interface configuration
+      debug:
+        var: interface_config.stdout_lines
+      when: interface_config is defined
+      tags: show_config
+    
+    # Task 7: Save configuration
+    - name: Save configuration
+      ios_config:
+        save_when: modified
+      tags: save
+
+# Second play for backup and reporting
+- name: Generate Network Report
+  hosts: localhost
+  gather_facts: false
+  connection: local
+  
+  tasks:
+    - name: Create reports directory
+      file:
+        path: ./reports
+        state: directory
+        mode: '0755'
+      tags: reporting
+    
+    - name: Generate timestamp
+      set_fact:
+        timestamp: "{{ ansible_date_time.epoch }}"
+      tags: reporting
+    
+    - name: Create summary report
+      template:
+        src: network_report.j2
+        dest: "./reports/network_report_{{ timestamp }}.txt"
+      when: hostvars is defined
+      tags: reporting
